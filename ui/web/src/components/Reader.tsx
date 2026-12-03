@@ -1,11 +1,12 @@
-import { ArrowLeft, ExternalLink, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AArrowDown, AArrowUp, ArrowLeft, ChevronsDownUp, ChevronsUpDown, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { useDelete, useEntry, useSave, type Entry, type Kind } from "../api";
 import { KIND_NAMES, parseTags, readingMinutes, shortDate } from "../format";
-import { messageOf } from "../lib";
+import { rehypeCards } from "../cards";
+import { messageOf, remember, remembered } from "../lib";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tags } from "./Tags";
 import { Figure } from "./Figures";
@@ -42,11 +43,23 @@ function Editor({ entry, onDone }: { entry: Entry; onDone: () => void }) {
   );
 }
 
+const SIZES = ["small", "medium", "large", "larger"] as const;
+const SIZE_KEY = "eurekia-text-size";
+
 /** One entry, set for long reading. */
 export function Reader({ id }: { id: string }) {
   const { data: entry, error } = useEntry(id);
   const erase = useDelete(id);
   const [editing, setEditing] = useState(false);
+  const [size, setSize] = useState(() => remembered<(typeof SIZES)[number]>(SIZE_KEY, SIZES, "medium"));
+  const at = SIZES.indexOf(size);
+  const resize = (step: number) => {
+    const next = SIZES[at + step];
+    remember(SIZE_KEY, next);
+    setSize(next);
+  };
+  const article = useRef<HTMLElement>(null);
+  const openAll = (open: boolean) => article.current?.querySelectorAll("details").forEach((card) => { card.open = open; });
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
     // Braces: newer browsers return a promise from scrollTo, which React would call as a cleanup.
@@ -55,10 +68,14 @@ export function Reader({ id }: { id: string }) {
 
   return (
     <>
-      <div className="le-bar">
+      <div className="le-bar le-reading">
         <a className="lv-button" href="#/"><ArrowLeft size={16} />Back</a>
         {entry && !editing && (
           <span>
+            <button className="lv-icon-button" type="button" aria-label="Smaller text" title="Smaller text" disabled={at === 0} onClick={() => resize(-1)}><AArrowDown size={18} /></button>
+            <button className="lv-icon-button" type="button" aria-label="Larger text" title="Larger text" disabled={at === SIZES.length - 1} onClick={() => resize(1)}><AArrowUp size={18} /></button>
+            <button className="lv-icon-button" type="button" aria-label="Expand all" title="Expand all" onClick={() => openAll(true)}><ChevronsUpDown size={17} /></button>
+            <button className="lv-icon-button" type="button" aria-label="Collapse all" title="Collapse all" onClick={() => openAll(false)}><ChevronsDownUp size={17} /></button>
             <button className="lv-icon-button" type="button" aria-label="Edit" onClick={() => setEditing(true)}><Pencil size={17} /></button>
             <button className="lv-icon-button" type="button" aria-label="Delete" onClick={() => setDeleting(true)}><Trash2 size={17} /></button>
           </span>
@@ -67,7 +84,7 @@ export function Reader({ id }: { id: string }) {
       {error && <p className="lv-alert lv-alert-error">{messageOf(error, "This entry could not be opened.")}</p>}
       {entry && editing && <Editor entry={entry} onDone={() => setEditing(false)} />}
       {entry && !editing && (
-        <article className="le-panel le-article">
+        <article className={`le-article le-text-${size}`} ref={article}>
           <h1>{entry.title}</h1>
           <p className="le-meta">
             {[KIND_NAMES[entry.kind], shortDate(entry.created_at), `${readingMinutes(entry.content)} min read`].join(" · ")}
@@ -76,6 +93,7 @@ export function Reader({ id }: { id: string }) {
           {entry.summary && <p className="le-lead">{entry.summary}</p>}
           <Markdown
             remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeCards]}
             components={{
               a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>,
               // Only pictures Eurekia keeps: never load one from wherever a conversation's text points.

@@ -37,6 +37,13 @@ They can be found by words at once; a background worker embeds them with `qwen3-
 retries if the model is away. Search ranks by cosine similarity (pgvector) and full text, fused with Reciprocal Rank
 Fusion.
 
+## The Luna apps
+
+![Luna ecosystem architecture](docs/luna-ecosystem.svg)
+
+Eurekia runs on [Luna Sentia](https://github.com/pranjallk1995/Luna_Sentia), which provides its database, sign-in,
+proxy and embedding model.
+
 ## Tests
 
 `mcp`: `python -m unittest discover tests` (set `EUREKIA_TEST_DATABASE_URL` to a throwaway pgvector database for the

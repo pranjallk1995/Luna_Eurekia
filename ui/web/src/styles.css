@@ -185,6 +185,11 @@ a {
   cursor: pointer;
 }
 
+.lv-icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .lv-icon-button:hover:not(:disabled) {
   background: var(--lv-control-hover);
 }
@@ -676,88 +681,110 @@ a {
   padding: 1.4rem 1.5rem;
 }
 
+/* Entries are read at length, so their text is a serif at a larger size than the style guide's body, in lines of
+   about 70 characters and a softer white. Everything around them follows the guide. */
+.le-reading,
 .le-article {
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-/* A readable line length inside the full-width panel. */
-.le-article > * {
-  max-width: 52rem;
+  max-width: 46rem;
   margin-inline: auto;
 }
 
-.le-article h1 {
-  margin-block: 0 0.5rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.le-article {
+  --le-size: 1.125rem;
+  padding: 0.75rem 0 1rem;
+  color: #dcdcdc;
+  font-family: "Source Serif 4 Variable", Georgia, "Noto Serif", "Noto Serif Devanagari", serif;
+  font-size: var(--le-size);
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  font-optical-sizing: auto;
+}
+
+.le-text-small { --le-size: 1rem; }
+.le-text-large { --le-size: 1.25rem; }
+.le-text-larger { --le-size: 1.4rem; }
+
+.le-article p,
+.le-article ul,
+.le-article ol {
+  margin-block: 0 1.1em;
+}
+
+.le-article li + li {
+  margin-top: 0.4em;
+}
+
+.le-article ul,
+.le-article ol {
+  padding-left: 1.4em;
+}
+
+.le-article li::marker {
+  color: var(--lv-muted);
+}
+
+.le-article strong {
+  color: var(--lv-text);
+  font-weight: 650;
+}
+
+.le-article h1,
+.le-article h2,
+.le-article h3,
+.le-article h4,
+.le-article h5 {
+  color: var(--lv-text);
+  font-weight: 650;
   line-height: 1.25;
   text-wrap: balance;
 }
 
+.le-article h1 {
+  margin-block: 0 0.6rem;
+  font-size: clamp(1.75rem, 1.4em + 1vw, 2.4rem);
+  letter-spacing: -0.015em;
+}
+
 .le-article h2 {
-  margin-block: 2rem 0.5rem;
-  font-size: 1.15rem;
-  line-height: 1.35;
+  margin-block: 2.6rem 0.9rem;
+  font-size: 1.45em;
+  letter-spacing: -0.01em;
 }
 
 .le-article h3 {
-  margin-block: 1.5rem 0.4rem;
-  font-size: 1rem;
+  margin-block: 1.8rem 0.5rem;
+  font-size: 1.2em;
+}
+
+.le-article h4 {
+  margin-block: 2rem 0.7rem;
+  font-size: 1.08em;
+}
+
+.le-article h5 {
+  margin-block: 1.6rem 0.5rem;
+  font-size: 1em;
+}
+
+.le-article .le-meta,
+.le-article .le-tags,
+.le-article figure,
+.le-article table,
+.le-sources {
+  font-family: "Source Code Pro Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.le-article .le-meta {
+  font-size: 0.78rem;
 }
 
 .le-article .le-tags {
-  margin-top: 0.75rem;
+  margin: 0.75rem 0 1.1rem;
 }
 
 .le-article .le-source {
   margin-top: 2rem;
-}
-
-.le-article a {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
-.le-lead {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--lv-border);
-  color: var(--lv-muted);
-}
-
-.le-article blockquote {
-  padding-left: 1rem;
-  border-left: 3px solid var(--lv-strong);
-  color: var(--lv-muted);
-}
-
-.le-article pre {
-  font-family: inherit;
-  padding: 0.9rem 1rem;
-  overflow-x: auto;
-  border: 1px solid var(--lv-border);
-  border-radius: 0.6rem;
-  background: var(--lv-control);
-  line-height: 1.5;
-  overflow-wrap: normal;
-}
-
-.le-article code {
-  font-family: inherit;
-  color: var(--lv-text);
-}
-
-.le-article :not(pre) > code {
-  padding: 0.05rem 0.3rem;
-  border-radius: 0.3rem;
-  background: var(--lv-control-hover);
-}
-
-.le-article h4,
-.le-article h5 {
-  margin-block: 1.25rem 0.4rem;
-  font-size: var(--luna-text-body);
 }
 
 .le-article img {
@@ -769,11 +796,161 @@ a {
   background: #f5f5f5;
 }
 
-.le-figure {
-  padding: 1rem;
-  margin-block: 1.2rem;
+.le-article p:has(> img) {
+  margin-bottom: 0.5rem;
+}
+
+.le-article p:has(> img) + p {
+  color: var(--lv-muted);
+  font-size: 0.88em;
+  text-align: center;
+}
+
+/* Key points and recaps: the part to come back to. */
+.le-article .le-points {
+  padding: 0.9rem 1.1rem 0.9rem 2.1rem;
+  border-left: 3px solid var(--lv-strong);
+  border-radius: 0 0.6rem 0.6rem 0;
+  background: var(--lv-control);
+}
+
+.le-article .le-question {
+  margin: 1.5rem 0 0.35rem;
+  color: var(--lv-text);
+}
+
+.le-article .le-sources {
+  padding-top: 0.8rem;
+  margin-top: 1.6rem;
+  border-top: 1px solid var(--lv-border);
+  color: var(--lv-muted);
+  font-size: 0.8rem;
+}
+
+/* Subtopics as cards that open and close. */
+.le-card-section {
+  margin-block: 0.7rem;
+  border: 1px solid var(--lv-border);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.le-card-section > summary {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.85rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.le-card-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.le-card-section > summary:hover {
+  background: #2a2a2a;
+}
+
+.le-card-section > summary::after {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0.25rem 0 0;
+  border: solid var(--lv-muted);
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 140ms ease;
+}
+
+.le-card-section[open] > summary::after {
+  margin-top: 0.25rem;
+  transform: rotate(225deg);
+}
+
+.le-card-section > summary > * {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.08em;
+}
+
+/* An open card's title stays in view, so a long subtopic always says where you are and can be closed from there. */
+.le-card-section[open] > summary {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  border-bottom: 1px solid var(--lv-border);
+  border-radius: 0.85rem 0.85rem 0 0;
+  background: #1c1c1c;
+}
+
+.le-card-body > :first-child {
+  margin-top: 0;
+}
+
+.le-card-body {
+  padding: 1.2rem 1.4rem 0.5rem;
+}
+
+.le-article a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.le-lead {
+  padding-bottom: 1.3rem;
+  border-bottom: 1px solid var(--lv-border);
+  color: #c4c4c4;
+  font-size: 1.12em;
+  line-height: 1.6;
+}
+
+.le-article blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid var(--lv-strong);
+  color: var(--lv-muted);
+}
+
+.le-article pre {
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
   border: 1px solid var(--lv-border);
   border-radius: 0.6rem;
+  background: var(--lv-control);
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+
+.le-article pre,
+.le-article code {
+  font-family: "Source Code Pro Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  color: var(--lv-text);
+}
+
+.le-article :not(pre) > code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.3rem;
+  background: var(--lv-control-hover);
+}
+
+.le-article .le-figure {
+  padding: 1rem 0;
+  margin: 1.6rem 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.le-article .le-figure p {
+  margin-block: 0.6rem 0;
+}
+
+.le-article .le-steps li + li {
+  margin-top: 0.25em;
 }
 
 .le-figure figcaption {
@@ -838,7 +1015,10 @@ a {
 }
 
 .le-article table {
+  width: 100%;
   border-collapse: collapse;
+  font-size: 0.82rem;
+  line-height: 1.5;
   overflow-wrap: normal;
 }
 
@@ -858,6 +1038,28 @@ a {
 
   .le-panel {
     padding: 1.1rem 1rem;
+  }
+
+  .le-article {
+    --le-size: 1.0625rem;
+    line-height: 1.65;
+  }
+
+  .le-article.le-text-small { --le-size: 0.97rem; }
+  .le-article.le-text-large { --le-size: 1.2rem; }
+  .le-article.le-text-larger { --le-size: 1.35rem; }
+
+  .le-card-body {
+    padding: 1rem 1rem 0.4rem;
+  }
+
+  .le-bar {
+    gap: 0.25rem;
+  }
+
+  .le-bar .lv-button {
+    font-size: 0;
+    gap: 0;
   }
 
   .le-bar .lv-icon-button,

@@ -61,7 +61,7 @@ function DiagramFigure({ diagram }: { diagram: Diagram }) {
     <figure className="le-figure">
       <figcaption>{diagram.caption}</figcaption>
       <div className="le-table">
-        <svg viewBox={`0 0 ${width} ${height}`} style={{ minWidth: width * 0.8 }} role="img" aria-label={diagram.caption}>
+        <svg viewBox={`0 0 ${width} ${height}`} style={{ minWidth: width * 0.75 }} role="img" aria-label={diagram.caption}>
           {names.map((name) => (
             <g key={name}>
               <line className="le-axis" x1={at(name)} x2={at(name)} y1={40} y2={height} />
