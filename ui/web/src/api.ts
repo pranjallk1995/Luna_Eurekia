@@ -14,6 +14,8 @@ export type Card = {
   tags: string[];
   source: string;
   source_url: string;
+  /** Its picture in Luna Visia; empty while it has none. */
+  image_url: string;
   created_at: string;
   updated_at: string;
 };
@@ -26,8 +28,19 @@ export type Hit = {
   kind: Kind;
   heading: string;
   passage: string;
+  image_url: string;
   updated_at: string;
 };
+
+/** How the library is ordered; the backend sorts, since it hands out pages. */
+export const SORTS = [
+  { id: "similarity", label: "Similarity" },
+  { id: "newest", label: "Newest changed" },
+  { id: "oldest", label: "Oldest changed" },
+  { id: "title", label: "Title, A to Z" },
+  { id: "title-desc", label: "Title, Z to A" },
+] as const;
+export type Sort = (typeof SORTS)[number]["id"];
 
 export type Filters = { kind: Kind | ""; tag: string };
 
@@ -37,11 +50,11 @@ export function queryString(values: Record<string, string | number>): string {
   return params.toString();
 }
 
-export const useEntries = (filters: Filters, offset: number, enabled: boolean) =>
+export const useEntries = (filters: Filters, sort: Sort, offset: number, enabled: boolean) =>
   useQuery({
-    queryKey: ["entries", filters, offset],
+    queryKey: ["entries", filters, sort, offset],
     queryFn: () =>
-      request<{ entries: Card[]; total: number }>(`/api/entries?${queryString({ ...filters, offset })}`),
+      request<{ entries: Card[]; total: number }>(`/api/entries?${queryString({ ...filters, sort, offset })}`),
     placeholderData: (previous) => previous,
     enabled,
   });

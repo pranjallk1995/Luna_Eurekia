@@ -85,6 +85,7 @@ export function Reader({ id }: { id: string }) {
       {entry && editing && <Editor entry={entry} onDone={() => setEditing(false)} />}
       {entry && !editing && (
         <article className={`le-article le-text-${size}`} ref={article}>
+          {entry.image_url && <img className="le-hero" src={entry.image_url} alt="" />}
           <h1>{entry.title}</h1>
           <p className="le-meta">
             {[KIND_NAMES[entry.kind], shortDate(entry.created_at), `${readingMinutes(entry.content)} min read`].join(" · ")}

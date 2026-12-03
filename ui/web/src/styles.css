@@ -566,7 +566,7 @@ a {
 
 .le-tools {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 16rem;
+  grid-template-columns: minmax(0, 1fr) 13rem 12rem;
   gap: 0.6rem;
   margin-bottom: 0.85rem;
 }
@@ -618,6 +618,7 @@ a {
   gap: 0.5rem;
   height: 100%;
   padding: 1rem 1.1rem;
+  overflow: hidden;
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
@@ -633,6 +634,22 @@ a {
   font-weight: 650;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+/* An entry's picture from Luna Visia, to the card's edges. */
+.le-card .le-cover {
+  width: calc(100% + 2.2rem);
+  max-width: none;
+  aspect-ratio: 3 / 2;
+  margin: -1rem -1.1rem 0.4rem;
+  background: var(--lv-control);
+  object-fit: cover;
+}
+
+/* Until it has one. */
+.le-card .le-no-cover {
+  display: block;
+  background: var(--lv-control) url("/logo.png") center / 4.5rem no-repeat;
 }
 
 .le-meta {
@@ -655,6 +672,16 @@ a {
   white-space: pre-line;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+}
+
+/* The places one entry was found in. */
+.le-match + .le-match {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--lv-border);
+}
+
+.le-match + .le-match .le-excerpt {
+  -webkit-line-clamp: 2;
 }
 
 .le-tags {
@@ -794,6 +821,16 @@ a {
   margin-inline: auto;
   border-radius: 0.6rem;
   background: #f5f5f5;
+}
+
+/* After .le-article img, which it widens. */
+.le-article .le-hero {
+  width: 100%;
+  max-height: none;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 1.4rem;
+  background: var(--lv-control);
+  object-fit: cover;
 }
 
 .le-article p:has(> img) {

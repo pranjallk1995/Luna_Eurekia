@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 from app.services.application import EurekiaService
 from app.services.authoring import AuthoringService
@@ -25,8 +25,35 @@ open are to be researched (browse the web) and answered. Every link, image and n
 guessed; keep opinions and uncertainty marked as such. draft_status resumes an unfinished entry. To redo a thin or old
 entry, read it and call start_entry with its entry_id.
 
+Every entry shows a picture from Luna Visia. When a result has an image_hint, the entry is stored but has none: tell the
+user it is stored, then generate the picture the hint describes and pass it to update_entry_image. If your turn ends
+before it is set, finish it on the user's next message, without storing the entry again. list_entries(missing_image=true)
+finds entries without one.
+
 A summary is the key points only, through store_summary. To add to an entry later, search first and use update_entry's
 append. When the user asks what they learned or discussed before, use search and cite the entries by title."""
+
+
+# ChatGPT passes images it generated to parameters listed here as {download_url, file_id}.
+FILE_PARAMS_META = {"openai/fileParams": ["file"]}
+
+
+class FileReference(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    download_url: str
+    file_id: str | None = None
+
+
+# Inline (no $ref) so every assistant can read the parameter's shape.
+FileInput = Annotated[
+    FileReference | None,
+    WithJsonSchema({"anyOf": [
+        {"type": "object", "properties": {"download_url": {"type": "string"}, "file_id": {"type": "string"}},
+         "required": ["download_url"], "additionalProperties": True},
+        {"type": "null"},
+    ]}),
+]
 
 
 async def run(call: Callable[[], Any]) -> Any:
@@ -52,6 +79,7 @@ class EurekiaMCPTools:
         mcp.tool(annotations=reads)(self.read_entry)
         mcp.tool(annotations=reads)(self.list_entries)
         mcp.tool(annotations=destroys)(self.update_entry)
+        mcp.tool(annotations=builds, meta=FILE_PARAMS_META)(self.update_entry_image)
         mcp.tool(annotations=destroys)(self.delete_entry)
 
     async def start_entry(
@@ -118,7 +146,7 @@ class EurekiaMCPTools:
         limit: int = 8,
     ) -> dict[str, Any]:
         """Find passages in stored entries by meaning and by words. Read a whole entry with read_entry."""
-        return await run(lambda: self.service.search(query, kind, tags, limit))
+        return await run(lambda: self.service.search(query, kind, tags, min(limit, 30)))
 
     async def read_entry(self, entry_id: str) -> dict[str, Any]:
         """One whole entry, with its Markdown content."""
@@ -126,10 +154,12 @@ class EurekiaMCPTools:
 
     async def list_entries(
         self, kind: Literal["chapter", "summary"] | None = None, tags: list[str] | None = None, limit: int = 20,
-        offset: int = 0,
+        offset: int = 0, missing_image: bool = False,
+        sort: Literal["similarity", "newest", "oldest", "title", "title-desc"] = "newest",
     ) -> dict[str, Any]:
-        """Stored entries, the latest changed first, without their content. tags must all match."""
-        return await run(lambda: self.service.browse(kind, tags, limit, offset))
+        """Stored entries, without their content, the latest changed first; sort "similarity" puts those about alike
+        things together. tags must all match. missing_image: only those without a picture."""
+        return await run(lambda: self.service.browse(kind, tags, limit, offset, missing_image, sort))
 
     async def update_entry(
         self,
@@ -144,6 +174,27 @@ class EurekiaMCPTools:
         """Change an entry. append adds Markdown at its end; content replaces all its text, so read it first."""
         return await run(lambda: self.service.update(
             entry_id, append, title=title, content=content, kind=kind, summary=summary, tags=tags))
+
+    async def update_entry_image(
+        self, entry_id: str, file: FileInput = None, image_url: str | None = None, content_base64: str | None = None
+    ) -> dict[str, Any]:
+        """Give an entry its picture, stored in Luna Visia (tagged "luna eurekia") and shown on its card and page.
+
+        If you can generate images, describe one concrete scene that stands for the entry, then add the style below, so
+        every entry's picture looks alike:
+        "Cinematic editorial illustration, realistic and richly detailed, the main subject centered in the middle band
+        of the frame with calm space above and below. Dark, elegant palette: near-black surroundings, warm gold light,
+        one cool accent color. Landscape 3:2 (1536x1024). No likeness of a real person, no text, no letters, no
+        numbers, no logos, no watermark."
+        Then pass exactly one of:
+        - file: the image you generated or the user attached (ChatGPT supplies it).
+        - image_url: a public HTTPS image link, a data URL, or a Luna Visia public_url.
+        - content_base64: the image's bytes; only practical for small images.
+        If you cannot, search Luna Visia and pass a fitting public_url. Retrying with the same image is safe. If passing
+        a file fails, give it to Luna Visia's upload_image, then pass the public_url it returns.
+        """
+        source = {"file": file.model_dump() if file else None, "image_url": image_url, "content_base64": content_base64}
+        return await run(lambda: self.service.update_image(entry_id, source))
 
     async def delete_entry(self, entry_id: str) -> dict[str, str]:
         """Delete an entry for good. Only when the user asks for that entry to be deleted."""

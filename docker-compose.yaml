@@ -1,7 +1,7 @@
 services:
   mcp:
     build: ./mcp
-    image: ghcr.io/pranjallk1995/luna-eurekia-mcp:${LUNA_IMAGE_TAG:-latest}
+    image: ghcr.io/pranjallk1995/luna-eurekia-mcp:${LUNA_IMAGE_TAG:-v1.0.0}
     working_dir: /workspace/mcp
     restart: unless-stopped
     environment:
@@ -12,6 +12,8 @@ services:
       DATABASE_URL: postgresql://lunaeurekia:${POSTGRES_PASSWORD:-lunaeurekia-dev}@luna-sentia-db:5432/lunaeurekia
       LUNAEUREKIA_API_TOKEN: ${LUNAEUREKIA_API_TOKEN:-lunaeurekia-dev-token-for-localhost-only}
       OLLAMA_URL: ${OLLAMA_URL:-http://luna-sentia-ollama:11434}
+      LUNAVISIA_API_URL: ${LUNAVISIA_API_URL:-http://luna-visia-mcp:8000}
+      LUNAVISIA_COMPANION_TOKEN: ${LUNAVISIA_COMPANION_TOKEN:-lunavisia-companion-dev-token-for-localhost-only}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding:0.6b}
       TZ: Asia/Kolkata
     ports: ["127.0.0.1:18008:8000"]
@@ -38,7 +40,7 @@ services:
 
   ui:
     build: ./ui
-    image: ghcr.io/pranjallk1995/luna-eurekia-ui:${LUNA_IMAGE_TAG:-latest}
+    image: ghcr.io/pranjallk1995/luna-eurekia-ui:${LUNA_IMAGE_TAG:-v1.0.0}
     working_dir: /workspace/ui
     restart: unless-stopped
     environment:

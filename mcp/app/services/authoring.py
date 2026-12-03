@@ -62,9 +62,9 @@ class AuthoringService:
         self.service.wake.set()
         return self.stored(entry_id)
 
-    @staticmethod
-    def stored(entry_id: str) -> Row:
-        return {"status": "stored", "entry_id": entry_id}
+    def stored(self, entry_id: str) -> Row:
+        image_url = self.service.read(entry_id)["image_url"]
+        return self.service.hinted({"status": "stored", "entry_id": entry_id, "image_url": image_url})
 
     def status(self, draft_id: str | None) -> Row:
         if not draft_id:

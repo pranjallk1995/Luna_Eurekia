@@ -11,6 +11,7 @@ from app.data.database import Database
 from app.data.drafts import DraftRepository
 from app.data.repositories import EntryRepository
 from app.integrations.embeddings import OllamaEmbedder
+from app.integrations.visia import VisiaImages
 from app.services.application import EurekiaService, Indexer, NotFoundError
 from app.services.authoring import AuthoringService
 from app.services.workflow import EntryWorkflow
@@ -34,6 +35,16 @@ def fake_ollama(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"embeddings": vectors})
 
 
+IMAGE = "https://visia.example/api/public/images/0b7c1f0e-1111-4222-8333-944445555666"
+
+
+def fake_visia(request: httpx.Request) -> httpx.Response:
+    body = json.loads(request.content)
+    if body.get("content_base64") == "bad":
+        return httpx.Response(400, json={"error": "not an image"})
+    return httpx.Response(201, json={"status": "stored", "name": body["name"], "public_url": IMAGE})
+
+
 @unittest.skipUnless(URL, "EUREKIA_TEST_DATABASE_URL is not set")
 class IntegrationTest(unittest.TestCase):
     @classmethod
@@ -41,7 +52,8 @@ class IntegrationTest(unittest.TestCase):
         cls.database = Database(URL)
         cls.database.open()
         cls.service = EurekiaService(
-            EntryRepository(cls.database), OllamaEmbedder("http://ollama", "fake", httpx.MockTransport(fake_ollama)))
+            EntryRepository(cls.database), OllamaEmbedder("http://ollama", "fake", httpx.MockTransport(fake_ollama)),
+            VisiaImages("http://visia", "t" * 32, httpx.MockTransport(fake_visia)))
         cls.indexer = Indexer(cls.service, cls.database.tenants.users)
 
     @classmethod
@@ -115,6 +127,46 @@ class IntegrationTest(unittest.TestCase):
         for missing in (gone["entry_id"], "not-an-id"):
             with self.assertRaises(NotFoundError):
                 self.service.read(missing)
+
+    def test_an_entry_gets_its_picture(self):
+        entry = self.store("Sky", "Star words.")
+        self.assertIn("update_entry_image", entry["image_hint"])
+        self.assertEqual(self.service.browse(missing_image=True)["total"], 1)
+        for source in ({}, {"image_url": IMAGE, "content_base64": "x"}, {"content_base64": "bad"}):
+            with self.assertRaises(ValueError):
+                self.service.update_image(entry["entry_id"], source)
+        self.assertEqual(self.service.read(entry["entry_id"])["image_url"], "")
+        self.service.update_image(entry["entry_id"], {"content_base64": "eA=="})
+        self.service.update(entry["entry_id"], append="More.")
+        self.assertEqual(self.service.read(entry["entry_id"])["image_url"], IMAGE)
+        self.assertEqual(self.service.browse(missing_image=True)["total"], 0)
+        self.assertEqual(self.service.search("star")["results"][0]["image_url"], IMAGE)
+        self.assertNotIn("image_hint", self.store("Other", "Star words.\n\nMore."))
+
+    def test_alike_entries_sit_together(self):
+        for title, text in (("P1", "payment one"), ("S1", "star one"), ("P2", "payment two"), ("S2", "star two")):
+            self.store(title, text)
+        self.indexer.sync()
+        self.store("New", "brain, not embedded yet")
+
+        def titles(sort, **page):
+            return [row["title"] for row in self.service.browse(sort=sort, **page)["entries"]]
+
+        self.assertEqual(titles("similarity"), ["New", "S2", "S1", "P2", "P1"])
+        self.assertEqual(titles("similarity", limit=2, offset=2), ["S1", "P2"])
+        self.assertEqual(titles("newest"), ["New", "S2", "P2", "S1", "P1"])
+        self.assertEqual(titles("oldest"), ["P1", "S1", "P2", "S2", "New"])
+        self.assertEqual(titles("title-desc"), ["S2", "S1", "P2", "P1", "New"])
+        with self.assertRaises(ValueError):
+            titles("random")
+
+    def test_one_long_entry_does_not_crowd_out_the_rest(self):
+        self.store("Long", "\n\n".join(f"## Part {n}\nstar star star {n}" for n in range(50)))
+        self.store("Short", "One star among many other words, seen once.")
+        self.indexer.sync()
+        hits = self.service.search("star", limit=60, per_entry=3)["results"]
+        self.assertEqual(sorted(hit["title"] for hit in hits), ["Long"] * 3 + ["Short"])
+        self.assertEqual(len(self.service.search("star", limit=8)["results"]), 8)
 
     def test_people_never_see_each_other(self):
         entry = self.store("Mine", "star secret")

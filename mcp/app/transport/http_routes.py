@@ -8,6 +8,7 @@ from mcp.server.fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
+from app.core.config import AppConfig
 from app.services.application import KINDS, EurekiaService, NotFoundError
 from app.services.authoring import AuthoringService
 from app.transport.branding import ServerBranding
@@ -66,12 +67,14 @@ class EurekiaHTTPRoutes:
     async def entries(self, request: Request) -> Response:
         def call() -> Any:
             return self.service.browse(
-                **self.filters(request), limit=20, offset=int(request.query_params.get("offset", "0")))
+                **self.filters(request), limit=20, offset=int(request.query_params.get("offset", "0")),
+                sort=request.query_params.get("sort", "newest"))
         return await self.answer(call)
 
     async def search(self, request: Request) -> Response:
         return await self.answer(
-            lambda: self.service.search(request.query_params.get("q", ""), **self.filters(request), limit=20))
+            lambda: self.service.search(request.query_params.get("q", ""), **self.filters(request), limit=60,
+                                        per_entry=AppConfig.PAGE_PASSAGES_PER_ENTRY))
 
     async def image(self, request: Request) -> Response:
         try:

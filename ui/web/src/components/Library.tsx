@@ -1,13 +1,14 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { useEntries, useSearch, useTags, type Kind } from "../api";
-import { KIND_NAMES, shortDate } from "../format";
-import { messageOf } from "../lib";
+import { SORTS, useEntries, useSearch, useTags, type Kind, type Sort } from "../api";
+import { byEntry, KIND_NAMES, shortDate } from "../format";
+import { messageOf, remember, remembered } from "../lib";
 import { Pager } from "./Pager";
 import { Tags } from "./Tags";
 
 const PAGE = 20;
+const SORT_KEY = "eurekia-sort";
 const TYPING_MS = 350;
 
 export type LibraryState = { text: string; tag: string; page: number };
@@ -15,10 +16,14 @@ export const emptyLibrary: LibraryState = { text: "", tag: "", page: 0 };
 
 type Props = { kind: Kind | ""; state: LibraryState; onChange: (state: LibraryState) => void };
 
+const Cover = ({ url }: { url: string }) =>
+  url ? <img className="le-cover" src={url} alt="" loading="lazy" /> : <span className="le-cover le-no-cover" aria-hidden="true" />;
+
 /** Search, and everything stored. */
 export function Library({ kind, state, onChange }: Props) {
   const { text, tag, page } = state;
   const filters = { kind, tag };
+  const [sort, setSort] = useState<Sort>(() => remembered(SORT_KEY, SORTS.map(({ id }) => id), "similarity"));
   const [query, setQuery] = useState(text.trim());
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), TYPING_MS);
@@ -27,7 +32,7 @@ export function Library({ kind, state, onChange }: Props) {
 
   const tags = useTags();
   const found = useSearch(query, filters);
-  const list = useEntries(filters, page * PAGE, query === "");
+  const list = useEntries(filters, sort, page * PAGE, query === "");
   const error = query ? found.error : list.error;
   const total = list.data?.total ?? 0;
 
@@ -51,6 +56,23 @@ export function Library({ kind, state, onChange }: Props) {
             <option key={name} value={name}>{`${name} (${entries})`}</option>
           ))}
         </select>
+        <select
+          className="lv-select"
+          aria-label="Sort by"
+          value={sort}
+          disabled={query !== ""}
+          title={query ? "Search results are sorted by how well they match" : undefined}
+          onChange={(event) => {
+            const next = event.target.value as Sort;
+            remember(SORT_KEY, next);
+            setSort(next);
+            onChange({ ...state, page: 0 });
+          }}
+        >
+          {SORTS.map(({ id, label }) => (
+            <option key={id} value={id}>{label}</option>
+          ))}
+        </select>
       </div>
 
       {error && <p className="lv-alert lv-alert-error">{messageOf(error, "Luna Eurekia could not be reached.")}</p>}
@@ -62,13 +84,18 @@ export function Library({ kind, state, onChange }: Props) {
           )}
           {found.data?.results.length === 0 && <p className="lv-alert">Nothing stored matches that.</p>}
           <ul className="le-grid">
-            {found.data?.results.map((hit, index) => (
-              <li key={`${hit.entry_id}-${index}`}>
-                <a className="le-card" href={`#/entry/${hit.entry_id}`}>
-                  <h2>{hit.title}</h2>
-                  {hit.heading && <p className="le-meta">{hit.heading}</p>}
-                  <p className="le-excerpt">{hit.passage}</p>
-                  <p className="le-meta le-foot">{KIND_NAMES[hit.kind]} · {shortDate(hit.updated_at)}</p>
+            {byEntry(found.data?.results ?? []).map((hits) => (
+              <li key={hits[0].entry_id}>
+                <a className="le-card" href={`#/entry/${hits[0].entry_id}`}>
+                  <Cover url={hits[0].image_url} />
+                  <h2>{hits[0].title}</h2>
+                  {hits.map((hit, index) => (
+                    <div className="le-match" key={index}>
+                      {hit.heading && <p className="le-meta">{hit.heading}</p>}
+                      <p className="le-excerpt">{hit.passage}</p>
+                    </div>
+                  ))}
+                  <p className="le-meta le-foot">{KIND_NAMES[hits[0].kind]} · {shortDate(hits[0].updated_at)}</p>
                 </a>
               </li>
             ))}
@@ -88,6 +115,7 @@ export function Library({ kind, state, onChange }: Props) {
             {list.data?.entries.map((entry) => (
               <li key={entry.entry_id}>
                 <a className="le-card" href={`#/entry/${entry.entry_id}`}>
+                  <Cover url={entry.image_url} />
                   <h2>{entry.title}</h2>
                   {entry.summary && <p className="le-excerpt">{entry.summary}</p>}
                   <Tags tags={entry.tags} limit={3} />

@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS entries (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- The entry's picture: its public address in Luna Visia.
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS image_url text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS passages (
     passage_id bigserial PRIMARY KEY,
     entry_id uuid NOT NULL REFERENCES entries (entry_id) ON DELETE CASCADE,

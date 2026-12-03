@@ -12,12 +12,27 @@ from psycopg.errors import UniqueViolation
 
 from app.core import tenancy
 from app.core.config import AppConfig
-from app.data.repositories import EntryRepository, Row
+from app.data.repositories import ORDERS, EntryRepository, Row
 from app.integrations.embeddings import OllamaEmbedder
+from app.integrations.visia import VisiaImages
 from app.services import chunking
 
 logger = logging.getLogger(__name__)
 KINDS = ("chapter", "summary")
+SORTS = ("similarity", *ORDERS)
+# Only the subject changes, so every entry's picture looks like the others.
+IMAGE_STYLE = (
+    "Cinematic editorial illustration, realistic and richly detailed, the main subject centered in the middle band of "
+    "the frame with calm space above and below. Dark, elegant palette: near-black surroundings, warm gold light, one "
+    "cool accent color. Landscape 3:2 (1536x1024). No likeness of a real person, no text, no letters, no numbers, no "
+    "logos, no watermark."
+)
+IMAGE_HINT = (
+    "The entry is stored, and has no picture yet. Tell the user it is stored, then generate one and pass it to "
+    "update_entry_image. Prompt: one sentence describing a single concrete scene that stands for the entry, followed by "
+    f"exactly this: {IMAGE_STYLE} If you cannot generate images, search Luna Visia for a fitting one tagged "
+    "\"luna eurekia\" and pass its public_url."
+)
 
 
 class NotFoundError(LookupError):
@@ -30,8 +45,9 @@ def clean_tags(tags: list[str] | None) -> list[str]:
 
 
 class EurekiaService:
-    def __init__(self, entries: EntryRepository, embedder: OllamaEmbedder) -> None:
+    def __init__(self, entries: EntryRepository, embedder: OllamaEmbedder, images: VisiaImages) -> None:
         self.entries = entries
+        self.images = images
         self.embedder = embedder
         self.wake = threading.Event()
 
@@ -65,9 +81,26 @@ class EurekiaService:
         prepared, passages = self.prepare(fields)
         row = self.entries.add(prepared, passages)
         if row is None:
-            return {**(self.entries.by_hash(prepared["content_hash"]) or {}), "status": "already_stored"}
+            return self.hinted({**(self.entries.by_hash(prepared["content_hash"]) or {}), "status": "already_stored"})
         self.wake.set()
-        return {**row, "status": "stored"}
+        return self.hinted({**row, "status": "stored"})
+
+    @staticmethod
+    def hinted(row: Row) -> Row:
+        """Ask for a picture where an entry has none."""
+        return row if row.get("image_url") else {**row, "image_hint": IMAGE_HINT}
+
+    def update_image(self, entry_id: str, source: Row) -> Row:
+        """Show a Visia image on an entry, or store a new one in Visia first; nothing changes unless Visia has it."""
+        entry = self.read(entry_id)
+        supplied = {field: value for field, value in source.items() if value}
+        if len(supplied) != 1:
+            raise ValueError("Give exactly one of file, image_url or content_base64.")
+        image = self.images.keep(entry["title"], entry["tags"], supplied)
+        row = self.entries.set_image(entry["entry_id"], image["public_url"])
+        if row is None:
+            raise NotFoundError("There is no such entry.")
+        return {**row, "visia": {field: image.get(field) for field in ("status", "name", "image_id")}}
 
     def read(self, entry_id: str) -> Row:
         row = self.entries.get(self.checked_id(entry_id))
@@ -99,11 +132,17 @@ class EurekiaService:
         if not self.entries.delete(self.checked_id(entry_id)):
             raise NotFoundError("There is no such entry.")
 
-    def browse(self, kind: str | None = None, tags: list[str] | None = None, limit: int = 20, offset: int = 0) -> Row:
-        rows, total = self.entries.browse(kind, clean_tags(tags) or None, max(1, min(limit, 100)), max(0, offset))
+    def browse(self, kind: str | None = None, tags: list[str] | None = None, limit: int = 20, offset: int = 0,
+               missing_image: bool = False, sort: str = "newest") -> Row:
+        if sort not in SORTS:
+            raise ValueError(f"sort must be one of: {', '.join(SORTS)}.")
+        rows, total = self.entries.browse(
+            kind, clean_tags(tags) or None, max(1, min(limit, 100)), max(0, offset), missing_image, sort,
+            self.embedder.model)
         return {"entries": rows, "total": total}
 
-    def search(self, query: str, kind: str | None = None, tags: list[str] | None = None, limit: int = 8) -> Row:
+    def search(self, query: str, kind: str | None = None, tags: list[str] | None = None, limit: int = 8,
+               per_entry: int | None = None) -> Row:
         query = query.strip()[:2000]
         if not query:
             raise ValueError("Say what to search for.")
@@ -114,7 +153,7 @@ class EurekiaService:
             logger.warning("Searching by words only: %s", error)
             matched = "words only: the embedding model did not answer"
         rows = self.entries.search(
-            query, vector, self.embedder.model, kind, clean_tags(tags) or None, max(1, min(limit, 30))
+            query, vector, self.embedder.model, kind, clean_tags(tags) or None, max(1, min(limit, 60)), per_entry
         )
         for row in rows:
             row["score"] = round(float(row["score"]), 5)

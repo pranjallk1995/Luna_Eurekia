@@ -4,9 +4,16 @@ from typing import Any
 
 from app.core.config import AppConfig
 from app.data.database import Database
+from app.services.ordering import by_similarity
 
 Row = dict[str, Any]
-CARD = "entry_id::text, kind, title, summary, tags, source, source_url, created_at::text, updated_at::text"
+CARD = "entry_id::text, kind, title, summary, tags, source, source_url, image_url, created_at::text, updated_at::text"
+ORDERS = {
+    "newest": "e.updated_at DESC, e.entry_id",
+    "oldest": "e.updated_at, e.entry_id",
+    "title": "lower(e.title), e.entry_id",
+    "title-desc": "lower(e.title) DESC, e.entry_id",
+}
 FILTERS = """(%(kind)s::text IS NULL OR e.kind = %(kind)s)
              AND (%(tags)s::text[] IS NULL OR e.tags @> %(tags)s)"""
 
@@ -67,20 +74,51 @@ class EntryRepository:
             self._put_passages(connection, entry_id, passages)
             return row
 
+    def set_image(self, entry_id: str, image_url: str) -> Row | None:
+        """Not a change to the text, so updated_at stays."""
+        with self.database.connect() as connection:
+            return connection.execute(
+                f"UPDATE entries SET image_url = %s WHERE entry_id = %s RETURNING {CARD}", (image_url, entry_id)
+            ).fetchone()
+
     def delete(self, entry_id: str) -> bool:
         with self.database.connect() as connection:
             return connection.execute("DELETE FROM entries WHERE entry_id = %s", (entry_id,)).rowcount > 0
 
-    def browse(self, kind: str | None, tags: list[str] | None, limit: int, offset: int) -> tuple[list[Row], int]:
+    def browse(
+        self, kind: str | None, tags: list[str] | None, limit: int, offset: int, missing_image: bool = False,
+        sort: str = "newest", model: str = "",
+    ) -> tuple[list[Row], int]:
         params = {"kind": kind, "tags": tags, "limit": limit, "offset": offset}
+        where = f"{FILTERS} AND e.image_url = ''" if missing_image else FILTERS
+        order = ORDERS.get(sort, ORDERS["newest"])
         with self.database.connect() as connection:
+            if sort == "similarity":
+                params["ids"] = self._similar_order(connection, where, {**params, "model": model})
+                order = "array_position(%(ids)s::uuid[], e.entry_id), e.entry_id"
             rows = connection.execute(
-                f"""SELECT {CARD} FROM entries e WHERE {FILTERS}
-                    ORDER BY e.updated_at DESC, e.entry_id LIMIT %(limit)s OFFSET %(offset)s""",
-                params,
+                f"SELECT {CARD} FROM entries e WHERE {where} ORDER BY {order} LIMIT %(limit)s OFFSET %(offset)s", params,
             ).fetchall()
-            total = connection.execute(f"SELECT count(*) AS n FROM entries e WHERE {FILTERS}", params).fetchone()["n"]
+            total = connection.execute(f"SELECT count(*) AS n FROM entries e WHERE {where}", params).fetchone()["n"]
         return rows, total
+
+    @staticmethod
+    def _similar_order(connection: Any, where: str, params: Row) -> list[str]:
+        """Every matching entry, alike ones together; those not embedded yet first, newest first."""
+        rows = connection.execute(
+            f"""SELECT e.entry_id::text, EXISTS (SELECT 1 FROM passages p WHERE p.entry_id = e.entry_id
+                    AND p.embedding_model = %(model)s AND p.embedding IS NOT NULL) AS embedded
+                FROM entries e WHERE {where} ORDER BY e.updated_at DESC, e.entry_id""", params).fetchall()
+        embedded = [row["entry_id"] for row in rows if row["embedded"]]
+        # An entry's embedding is the mean of its passages'.
+        pairs = connection.execute(
+            """WITH means AS MATERIALIZED (
+                   SELECT entry_id, avg(embedding) AS mean FROM passages
+                   WHERE entry_id = ANY(%s::uuid[]) AND embedding_model = %s AND embedding IS NOT NULL GROUP BY entry_id)
+               SELECT a.entry_id::text AS a, b.entry_id::text AS b, 1 - (a.mean <=> b.mean) AS similarity
+               FROM means a JOIN means b ON a.entry_id < b.entry_id""", (embedded, params["model"])).fetchall()
+        alike = {(row["a"], row["b"]): row["similarity"] for row in pairs}
+        return [row["entry_id"] for row in rows if not row["embedded"]] + by_similarity(embedded, alike)
 
     def tags(self) -> list[Row]:
         with self.database.connect() as connection:
@@ -121,13 +159,15 @@ class EntryRepository:
                 )
 
     def search(
-        self, text: str, vector: list[float] | None, model: str, kind: str | None, tags: list[str] | None, limit: int
+        self, text: str, vector: list[float] | None, model: str, kind: str | None, tags: list[str] | None, limit: int,
+        per_entry: int | None = None,
     ) -> list[Row]:
-        """Rank passages by meaning and by words, fused with Reciprocal Rank Fusion."""
+        """Rank passages by meaning and by words, fused with Reciprocal Rank Fusion; at most per_entry of each entry."""
         params = {
             "text": text, "vector": vector_text(vector) if vector else None, "model": model, "kind": kind,
             "tags": tags, "limit": limit, "k": AppConfig.RRF_K, "floor": AppConfig.MIN_SIMILARITY,
-            "candidates": max(AppConfig.SEARCH_CANDIDATES, limit),
+            "candidates": AppConfig.PAGE_CANDIDATES if per_entry else max(AppConfig.SEARCH_CANDIDATES, limit),
+            "per_entry": per_entry,
         }
         with self.database.connect() as connection:
             return connection.execute(
@@ -144,12 +184,18 @@ class EntryRepository:
                         SELECT p.passage_id, row_number() OVER (ORDER BY ts_rank_cd(p.search_vector, q) DESC) AS rank
                         FROM passages p JOIN entries e USING (entry_id), query
                         WHERE p.search_vector @@ q AND {FILTERS}
-                        ORDER BY ts_rank_cd(p.search_vector, q) DESC LIMIT %(candidates)s)
-                    SELECT e.entry_id::text, e.title, e.kind, e.tags, e.source, e.updated_at::text,
+                        ORDER BY ts_rank_cd(p.search_vector, q) DESC LIMIT %(candidates)s),
+                    found AS (
+                    SELECT p.passage_id, e.entry_id::text, e.title, e.kind, e.tags, e.source, e.image_url, e.updated_at::text,
                            p.heading, p.content AS passage, s.similarity,
                            coalesce(1.0 / (%(k)s + s.rank), 0) + coalesce(1.0 / (%(k)s + w.rank), 0) AS score
                     FROM semantic s FULL JOIN keyword w USING (passage_id)
-                    JOIN passages p USING (passage_id) JOIN entries e USING (entry_id)
-                    ORDER BY score DESC, p.passage_id LIMIT %(limit)s""",
+                    JOIN passages p USING (passage_id) JOIN entries e USING (entry_id)),
+                    placed AS (
+                        SELECT *, row_number() OVER (PARTITION BY entry_id ORDER BY score DESC, passage_id) AS place
+                        FROM found)
+                    SELECT entry_id, title, kind, tags, source, image_url, updated_at, heading, passage, similarity, score
+                    FROM placed WHERE %(per_entry)s::int IS NULL OR place <= %(per_entry)s
+                    ORDER BY score DESC, passage_id LIMIT %(limit)s""",
                 params,
             ).fetchall()

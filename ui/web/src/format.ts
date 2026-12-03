@@ -1,6 +1,6 @@
 /** Small pure helpers for showing entries. */
 
-import type { Kind } from "./api";
+import type { Hit, Kind } from "./api";
 
 export const KIND_NAMES: Record<Kind, string> = { chapter: "Chapter", summary: "Summary" };
 
@@ -16,3 +16,10 @@ export const parseTags = (text: string): string[] =>
 
 /** The entry a link points at, such as "#/entry/<id>". */
 export const entryInHash = (hash: string): string => /^#\/entry\/([0-9a-f-]{36})$/.exec(hash)?.[1] ?? "";
+
+/** One group of passages per entry, best first: an entry found in several places is still one result. */
+export function byEntry(hits: Hit[]): Hit[][] {
+  const groups = new Map<string, Hit[]>();
+  for (const hit of hits) groups.set(hit.entry_id, [...(groups.get(hit.entry_id) ?? []), hit]);
+  return [...groups.values()];
+}

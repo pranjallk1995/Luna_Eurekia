@@ -5,6 +5,7 @@ from app.data.database import Database
 from app.data.drafts import DraftRepository
 from app.data.repositories import EntryRepository
 from app.integrations.embeddings import OllamaEmbedder
+from app.integrations.visia import VisiaImages
 from app.integrations.web import PublicWeb
 from app.services.application import EurekiaService, Indexer
 from app.services.authoring import AuthoringService
@@ -16,7 +17,8 @@ from app.transport.mcp_tools import INSTRUCTIONS, EurekiaMCPTools
 
 
 def build(config: AppConfig, database: Database, embedder: OllamaEmbedder) -> tuple[LunaMCP, Indexer]:
-    service = EurekiaService(EntryRepository(database), embedder)
+    service = EurekiaService(
+        EntryRepository(database), embedder, VisiaImages(config.visia_api_url, config.visia_companion_token))
     authoring = AuthoringService(service, DraftRepository(database), EntryWorkflow(PublicWeb()))
     branding = ServerBranding(config.mcp_public_url)
     mcp = LunaMCP(
