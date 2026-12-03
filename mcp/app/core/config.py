@@ -1,0 +1,46 @@
+"""Validated settings, read from the environment."""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    ASSET_DIR: ClassVar[Path] = Path(__file__).resolve().parents[1] / "assets"
+    MAX_CONTENT_CHARS: ClassVar[int] = 500_000
+    PASSAGE_CHARS: ClassVar[int] = 1200
+    # The vector size of qwen3-embedding:0.6b, which the passages table is made for.
+    EMBEDDING_DIMENSIONS: ClassVar[int] = 1024
+    EMBEDDING_BATCH: ClassVar[int] = 16
+    EMBEDDING_TIMEOUT_SECONDS: ClassVar[float] = 120.0
+    # A search does not wait long for a busy GPU: it falls back to matching words.
+    QUERY_TIMEOUT_SECONDS: ClassVar[float] = 15.0
+    INDEX_POLL_SECONDS: ClassVar[float] = 30.0
+    SEARCH_CANDIDATES: ClassVar[int] = 40
+    RRF_K: ClassVar[int] = 60
+    # Passages less similar than this are no meaning match. With qwen3-embedding:0.6b, unrelated ones reached 0.29.
+    MIN_SIMILARITY: ClassVar[float] = 0.30
+    DB_POOL_MAX_SIZE: ClassVar[int] = 8
+
+    database_url: str
+    api_token: str
+    ollama_url: str = "http://luna-sentia-ollama:11434"
+    embedding_model: str = "qwen3-embedding:0.6b"
+    mcp_public_url: str = "http://localhost:18008"
+    host: str = "0.0.0.0"
+    port: int = 8000
+
+    @classmethod
+    def from_env(cls) -> "AppConfig":
+        token = os.getenv("LUNAEUREKIA_API_TOKEN", "").strip()
+        if len(token) < 32:
+            raise RuntimeError("LUNAEUREKIA_API_TOKEN must contain at least 32 characters.")
+        return cls(
+            database_url=os.environ["DATABASE_URL"],
+            api_token=token,
+            ollama_url=os.getenv("OLLAMA_URL", cls.ollama_url).rstrip("/"),
+            embedding_model=os.getenv("EMBEDDING_MODEL", cls.embedding_model),
+            mcp_public_url=os.getenv("MCP_PUBLIC_URL", cls.mcp_public_url).strip().rstrip("/"),
+        )

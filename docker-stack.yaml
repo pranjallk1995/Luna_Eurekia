@@ -1,0 +1,90 @@
+# Luna Eurekia as a Docker Swarm stack: what ./Luna_Sentia/luna.sh start deploys when Swarm is on.
+#
+# The page runs twice, a master (luna-eurekia-ui) and a backup (luna-eurekia-ui-backup): Sentia's proxy sends every
+# request to the master and falls over to the backup only while the master is down or being replaced, so
+# updating Eurekia never shows an error page.
+# The backend (luna-eurekia-mcp) runs once: it embeds new passages in the background, which two at once would do twice. An update starts the new one first and
+# stops the old one when the new one is healthy (a few seconds of overlap), and rolls back if it never is.
+#
+# Ports are the proxy's (127.0.0.1:18508 for the page, 18008 for the MCP server): Swarm can only publish on
+# every interface, so the stack publishes none. docker-compose.yaml still serves ./luna.sh start --watch.
+
+x-update: &update
+  update_config:
+    order: start-first
+    failure_action: rollback
+    monitor: 30s
+  rollback_config:
+    order: start-first
+  restart_policy:
+    condition: any
+    delay: 5s
+
+x-ui: &ui
+  image: ghcr.io/pranjallk1995/luna-eurekia-ui:${LUNA_IMAGE_TAG:-latest}
+  working_dir: /workspace/ui
+  environment:
+    LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+    LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+    LUNAEUREKIA_ALLOWED_EMAILS: ${LUNAEUREKIA_ALLOWED_EMAILS:-}
+    LUNAEUREKIA_API_TOKEN: ${LUNAEUREKIA_API_TOKEN:-lunaeurekia-dev-token-for-localhost-only}
+    LUNAEUREKIA_API_URL: http://luna-eurekia-mcp:8000
+    TZ: Asia/Kolkata
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/health', timeout=2)"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 10s
+
+services:
+  mcp:
+    image: ghcr.io/pranjallk1995/luna-eurekia-mcp:${LUNA_IMAGE_TAG:-latest}
+    working_dir: /workspace/mcp
+    environment:
+      DATABASE_URL: postgresql://lunaeurekia:${POSTGRES_PASSWORD:-lunaeurekia-dev}@luna-sentia-db:5432/lunaeurekia
+      LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+      LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+      LUNAEUREKIA_API_TOKEN: ${LUNAEUREKIA_API_TOKEN:-lunaeurekia-dev-token-for-localhost-only}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://localhost:18008}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      OLLAMA_URL: ${OLLAMA_URL:-http://luna-sentia-ollama:11434}
+      TZ: Asia/Kolkata
+      UI_PUBLIC_URL: ${UI_PUBLIC_URL:-http://localhost:18508}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      sentia_network:
+        aliases: [luna-eurekia-mcp]
+    deploy:
+      replicas: 1
+      <<: *update
+
+  # The master: every request goes here while it is healthy.
+  ui:
+    <<: *ui
+    networks:
+      sentia_network:
+        aliases: [luna-eurekia-ui]
+    deploy:
+      replicas: 1
+      <<: *update
+
+  # The backup: the same page, serving only while the master is down or being replaced.
+  ui-backup:
+    <<: *ui
+    networks:
+      sentia_network:
+        aliases: [luna-eurekia-ui-backup]
+    deploy:
+      replicas: 1
+      <<: *update
+
+networks:
+  sentia_network:
+    external: true
+    name: luna_sentia_network

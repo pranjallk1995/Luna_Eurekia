@@ -1,0 +1,88 @@
+services:
+  mcp:
+    build: ./mcp
+    image: ghcr.io/pranjallk1995/luna-eurekia-mcp:${LUNA_IMAGE_TAG:-latest}
+    working_dir: /workspace/mcp
+    restart: unless-stopped
+    environment:
+      LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+      LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://localhost:18008}
+      UI_PUBLIC_URL: ${UI_PUBLIC_URL:-http://localhost:18508}
+      DATABASE_URL: postgresql://lunaeurekia:${POSTGRES_PASSWORD:-lunaeurekia-dev}@luna-sentia-db:5432/lunaeurekia
+      LUNAEUREKIA_API_TOKEN: ${LUNAEUREKIA_API_TOKEN:-lunaeurekia-dev-token-for-localhost-only}
+      OLLAMA_URL: ${OLLAMA_URL:-http://luna-sentia-ollama:11434}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      TZ: Asia/Kolkata
+    ports: ["127.0.0.1:18008:8000"]
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./mcp/app
+          target: /workspace/mcp/app
+          ignore:
+            - __pycache__/
+            - "*.py[cod]"
+        - action: rebuild
+          path: ./mcp/requirements.txt
+        - action: rebuild
+          path: ./mcp/Dockerfile
+    networks:
+      sentia_network:
+        aliases: [luna-eurekia-mcp]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ui:
+    build: ./ui
+    image: ghcr.io/pranjallk1995/luna-eurekia-ui:${LUNA_IMAGE_TAG:-latest}
+    working_dir: /workspace/ui
+    restart: unless-stopped
+    environment:
+      LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+      LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+      LUNAEUREKIA_API_URL: http://luna-eurekia-mcp:8000
+      LUNAEUREKIA_API_TOKEN: ${LUNAEUREKIA_API_TOKEN:-lunaeurekia-dev-token-for-localhost-only}
+      LUNAEUREKIA_ALLOWED_EMAILS: ${LUNAEUREKIA_ALLOWED_EMAILS:-}
+      TZ: Asia/Kolkata
+    ports: ["127.0.0.1:18508:8501"]
+    develop:
+      watch:
+        # The gateway restarts on Python changes; the browser app is built into the image.
+        - action: sync+restart
+          path: ./ui
+          target: /workspace/ui
+          ignore:
+            - __pycache__/
+            - "*.py[cod]"
+            - .pytest_cache/
+            - requirements.txt
+            - Dockerfile
+            - web/
+        - action: rebuild
+          path: ./ui/web/src
+        - action: rebuild
+          path: ./ui/web/package.json
+        - action: rebuild
+          path: ./ui/requirements.txt
+        - action: rebuild
+          path: ./ui/Dockerfile
+    networks:
+      sentia_network:
+        aliases: [luna-eurekia-ui]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      mcp:
+        condition: service_healthy
+
+networks:
+  sentia_network:
+    external: true
+    name: luna_sentia_network
