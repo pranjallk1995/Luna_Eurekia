@@ -4,6 +4,12 @@
 assistant connected to Eurekia. It writes the entry; Eurekia keeps it, embeds it on your own machine, and lets you
 read it or find anything in it, in the app or from the next chat.
 
+<p align="center">
+  <a href="docs/assets/luna-eurekia-showcase.mp4"><img src="docs/assets/luna-eurekia-showcase.webp" alt="Searching Luna Eurekia by meaning, then reading a chapter with collapsible cards, a diagram, a table and a chart" width="900"></a>
+</p>
+
+<p align="center"><em>Finding a chapter by meaning, then reading it card by card. Select it for the sharper video.</em></p>
+
 - **Chapters** keep the explanations and nuance; **summaries** keep the key points. Both are Markdown.
 - **Search by meaning and by words**, ranked together. If the embedding model is busy, words still work.
 - **Add to an entry** in a later conversation, edit it on the page, or delete it.
@@ -43,6 +49,11 @@ Fusion.
 
 Eurekia runs on [Luna Sentia](https://github.com/pranjallk1995/Luna_Sentia), which provides its database, sign-in,
 proxy and embedding model.
+
+## Documentation
+
+The [wiki](https://github.com/pranjallk1995/Luna_Eurekia/wiki): [Getting started](https://github.com/pranjallk1995/Luna_Eurekia/wiki/Getting-Started), [Architecture](https://github.com/pranjallk1995/Luna_Eurekia/wiki/Architecture) and
+[MCP tools](https://github.com/pranjallk1995/Luna_Eurekia/wiki/MCP-Tools).
 
 ## Tests
 
