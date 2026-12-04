@@ -46,6 +46,14 @@ class StaticApp(StaticFiles):
         return response
 
 
+# Luna Sentia's image model drawing an entry's picture (the backend's transport/drawings.py).
+PROXIED_ROUTES += (
+    ("GET", re.compile(r"/api/drawings")),
+    ("POST", re.compile(r"/api/entries/[0-9a-f-]{36}/drawing")),
+    ("GET", re.compile(r"/api/drawings/[0-9a-f]{32}")),
+)
+
+
 class UIGateway:
     """Translate browser requests into session checks and backend calls."""
 

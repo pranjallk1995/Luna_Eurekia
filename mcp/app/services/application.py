@@ -30,8 +30,8 @@ IMAGE_STYLE = (
 IMAGE_HINT = (
     "The entry is stored, and has no picture yet. Tell the user it is stored, then generate one and pass it to "
     "update_entry_image. Prompt: one sentence describing a single concrete scene that stands for the entry, followed by "
-    f"exactly this: {IMAGE_STYLE} If you cannot generate images, search Luna Visia for a fitting one tagged "
-    "\"luna eurekia\" and pass its public_url."
+    f"exactly this: {IMAGE_STYLE} If you cannot generate images, call draw_entry_image: Luna's own image model "
+    "draws it. Or search Luna Visia for a fitting one tagged \"luna eurekia\" and pass its public_url."
 )
 
 

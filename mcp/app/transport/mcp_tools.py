@@ -190,8 +190,9 @@ class EurekiaMCPTools:
         - file: the image you generated or the user attached (ChatGPT supplies it).
         - image_url: a public HTTPS image link, a data URL, or a Luna Visia public_url.
         - content_base64: the image's bytes; only practical for small images.
-        If you cannot, search Luna Visia and pass a fitting public_url. Retrying with the same image is safe. If passing
-        a file fails, give it to Luna Visia's upload_image, then pass the public_url it returns.
+        If you cannot, call draw_entry_image (Luna's own image model draws it), or search Luna Visia and pass a
+        fitting public_url. Retrying with the same image is safe. If passing a file fails, give it to Luna Visia's
+        upload_image, then pass the public_url it returns.
         """
         source = {"file": file.model_dump() if file else None, "image_url": image_url, "content_base64": content_base64}
         return await run(lambda: self.service.update_image(entry_id, source))

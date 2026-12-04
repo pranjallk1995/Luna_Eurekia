@@ -5,12 +5,15 @@ from app.data.database import Database
 from app.data.drafts import DraftRepository
 from app.data.repositories import EntryRepository
 from app.integrations.embeddings import OllamaEmbedder
+from app.integrations.local_images import LocalDrawings, LocalImageModel
 from app.integrations.visia import VisiaImages
 from app.integrations.web import PublicWeb
 from app.services.application import EurekiaService, Indexer
 from app.services.authoring import AuthoringService
+from app.services.drawings import EntryDrawings
 from app.services.workflow import EntryWorkflow
 from app.transport.branding import ServerBranding
+from app.transport.drawings import EurekiaDrawings
 from app.transport.http_routes import EurekiaHTTPRoutes
 from app.transport.luna_mcp import LunaMCP
 from app.transport.mcp_tools import INSTRUCTIONS, EurekiaMCPTools
@@ -28,6 +31,7 @@ def build(config: AppConfig, database: Database, embedder: OllamaEmbedder) -> tu
     )
     EurekiaMCPTools(mcp, service, authoring)
     EurekiaHTTPRoutes(mcp, service, authoring, branding)
+    EurekiaDrawings(mcp, EntryDrawings(service, LocalDrawings(LocalImageModel(getattr(config, "imagegen_url", "")))))
     return mcp, Indexer(service, database.tenants.users)
 
 

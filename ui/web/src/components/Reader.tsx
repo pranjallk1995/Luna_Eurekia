@@ -8,6 +8,7 @@ import { KIND_NAMES, parseTags, readingMinutes, shortDate } from "../format";
 import { rehypeCards } from "../cards";
 import { messageOf, remember, remembered } from "../lib";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DrawPicture } from "./DrawPicture";
 import { Tags } from "./Tags";
 import { Figure } from "./Figures";
 import { useToast } from "./Toasts";
@@ -76,6 +77,7 @@ export function Reader({ id }: { id: string }) {
             <button className="lv-icon-button" type="button" aria-label="Larger text" title="Larger text" disabled={at === SIZES.length - 1} onClick={() => resize(1)}><AArrowUp size={18} /></button>
             <button className="lv-icon-button" type="button" aria-label="Expand all" title="Expand all" onClick={() => openAll(true)}><ChevronsUpDown size={17} /></button>
             <button className="lv-icon-button" type="button" aria-label="Collapse all" title="Collapse all" onClick={() => openAll(false)}><ChevronsDownUp size={17} /></button>
+            <DrawPicture entryId={entry.entry_id} title={entry.title} hasPicture={Boolean(entry.image_url)} />
             <button className="lv-icon-button" type="button" aria-label="Edit" onClick={() => setEditing(true)}><Pencil size={17} /></button>
             <button className="lv-icon-button" type="button" aria-label="Delete" onClick={() => setDeleting(true)}><Trash2 size={17} /></button>
           </span>

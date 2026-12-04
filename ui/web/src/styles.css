@@ -1143,3 +1143,5 @@ a {
   .lv-toasts { inset: auto 1rem calc(4.6rem + env(safe-area-inset-bottom)) 1rem; }
   .lv-bulk { bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
 }
+
+.le-draw-note { margin: 0; color: var(--lv-muted); font-size: var(--luna-text-small); }

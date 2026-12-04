@@ -34,6 +34,8 @@ class AppConfig:
     # Luna Visia keeps the pictures entries show; a blank token leaves storing them off.
     visia_api_url: str = "http://luna-visia-mcp:8000"
     visia_companion_token: str = ""
+    # Luna Sentia's image model, which draws entry pictures on this machine ("" = off).
+    imagegen_url: str = "http://luna-sentia-imagegen:8000"
     mcp_public_url: str = "http://localhost:18008"
     host: str = "0.0.0.0"
     port: int = 8000
@@ -50,5 +52,6 @@ class AppConfig:
             embedding_model=os.getenv("EMBEDDING_MODEL", cls.embedding_model),
             visia_api_url=os.getenv("LUNAVISIA_API_URL", cls.visia_api_url).strip().rstrip("/"),
             visia_companion_token=os.getenv("LUNAVISIA_COMPANION_TOKEN", "").strip(),
+            imagegen_url=os.getenv("SENTIA_IMAGEGEN_URL", cls.imagegen_url).strip().rstrip("/"),
             mcp_public_url=os.getenv("MCP_PUBLIC_URL", cls.mcp_public_url).strip().rstrip("/"),
         )
