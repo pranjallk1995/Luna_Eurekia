@@ -21,7 +21,7 @@ x-update: &update
     delay: 5s
 
 x-ui: &ui
-  image: ghcr.io/pranjallk1995/luna-eurekia-ui:${LUNA_IMAGE_TAG:-v1.0.0}
+  image: ghcr.io/pranjallk1995/luna-eurekia-ui:${LUNA_IMAGE_TAG:-v1.1.0}
   working_dir: /workspace/ui
   environment:
     LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
@@ -39,7 +39,7 @@ x-ui: &ui
 
 services:
   mcp:
-    image: ghcr.io/pranjallk1995/luna-eurekia-mcp:${LUNA_IMAGE_TAG:-v1.0.0}
+    image: ghcr.io/pranjallk1995/luna-eurekia-mcp:${LUNA_IMAGE_TAG:-v1.1.0}
     working_dir: /workspace/mcp
     environment:
       DATABASE_URL: postgresql://lunaeurekia:${POSTGRES_PASSWORD:-lunaeurekia-dev}@luna-sentia-db:5432/lunaeurekia
