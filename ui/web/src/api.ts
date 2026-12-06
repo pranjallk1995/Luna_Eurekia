@@ -92,7 +92,7 @@ export function useDelete(id: string) {
     mutationFn: () => remove(`/api/entries/${id}`),
     onSuccess: () => {
       // Stale for the next visit, without asking again for what was just deleted.
-      client.invalidateQueries({ queryKey: ["entry", id], refetchType: "none" });
+      void client.invalidateQueries({ queryKey: ["entry", id], refetchType: "none" });
       return client.invalidateQueries({
         predicate: (query) => ["entries", "search", "tags"].includes(String(query.queryKey[0])),
       });

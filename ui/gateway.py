@@ -22,15 +22,17 @@ from starlette.staticfiles import StaticFiles
 from config import SSOConfig, UIConfig
 from sso import CURRENT_USER, LunaSingleSignOn, send_user
 
+# One entry's path.
+ENTRY = r"/api/entries/[0-9a-f-]{36}"
 # The backend routes the browser app may reach, as (method, path pattern).
 PROXIED_ROUTES = tuple(
     (method, re.compile(pattern))
     for method, pattern in (
         ("GET", r"/api/(entries|search|tags)"),
-        ("GET", r"/api/entries/[0-9a-f-]{36}"),
+        ("GET", ENTRY),
         ("GET", r"/api/images/[0-9a-f-]{36}"),
-        ("PUT", r"/api/entries/[0-9a-f-]{36}"),
-        ("DELETE", r"/api/entries/[0-9a-f-]{36}"),
+        ("PUT", ENTRY),
+        ("DELETE", ENTRY),
     )
 )
 UNAVAILABLE = "Luna Eurekia's backend is unavailable. Please try again."

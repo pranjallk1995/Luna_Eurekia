@@ -18,6 +18,7 @@ from app.integrations.visia import VisiaImages
 from app.services import chunking
 
 logger = logging.getLogger(__name__)
+NO_ENTRY = "There is no such entry."
 KINDS = ("chapter", "summary")
 SORTS = ("similarity", *ORDERS)
 # Only the subject changes, so every entry's picture looks like the others.
@@ -75,7 +76,7 @@ class EurekiaService:
         try:
             return str(UUID(entry_id))
         except ValueError:
-            raise NotFoundError("There is no such entry.") from None
+            raise NotFoundError(NO_ENTRY) from None
 
     def store(self, **fields: Any) -> Row:
         prepared, passages = self.prepare(fields)
@@ -99,13 +100,13 @@ class EurekiaService:
         image = self.images.keep(entry["title"], entry["tags"], supplied)
         row = self.entries.set_image(entry["entry_id"], image["public_url"])
         if row is None:
-            raise NotFoundError("There is no such entry.")
+            raise NotFoundError(NO_ENTRY)
         return {**row, "visia": {field: image.get(field) for field in ("status", "name", "image_id")}}
 
     def read(self, entry_id: str) -> Row:
         row = self.entries.get(self.checked_id(entry_id))
         if row is None:
-            raise NotFoundError("There is no such entry.")
+            raise NotFoundError(NO_ENTRY)
         return row
 
     def update(self, entry_id: str, append: str | None = None, **changes: Any) -> Row:
@@ -124,13 +125,13 @@ class EurekiaService:
         except UniqueViolation:
             raise ValueError("Another entry already has exactly this text.") from None
         if row is None:
-            raise NotFoundError("There is no such entry.")
+            raise NotFoundError(NO_ENTRY)
         self.wake.set()
         return row
 
     def delete(self, entry_id: str) -> None:
         if not self.entries.delete(self.checked_id(entry_id)):
-            raise NotFoundError("There is no such entry.")
+            raise NotFoundError(NO_ENTRY)
 
     def browse(self, kind: str | None = None, tags: list[str] | None = None, limit: int = 20, offset: int = 0,
                missing_image: bool = False, sort: str = "newest") -> Row:

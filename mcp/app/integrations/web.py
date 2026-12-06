@@ -77,6 +77,18 @@ class PublicWeb:
         address = sorted(found, key=lambda a: ":" in a)[0]
         return httpx.URL(url).copy_with(host=address), parts.hostname
 
+    @staticmethod
+    def body(response: httpx.Response, limit: int, deadline: float) -> bytes:
+        """At most ``limit`` + 1 bytes (or one piece more) of a response, read before the deadline."""
+        data = b""
+        for piece in response.iter_bytes():
+            data += piece
+            if len(data) > limit:
+                break
+            if time.monotonic() > deadline:
+                raise httpx.ReadTimeout("too slow")
+        return data
+
     def get(self, url: str, limit: int) -> tuple[int, bytes]:
         """The status, and at most ``limit`` + 1 bytes."""
         deadline = time.monotonic() + TOTAL_SECONDS
@@ -90,14 +102,7 @@ class PublicWeb:
                     if response.is_redirect and "location" in response.headers:
                         url = urljoin(url, response.headers["location"])
                         continue
-                    data = b""
-                    for piece in response.iter_bytes() if limit else ():
-                        data += piece
-                        if len(data) > limit:
-                            break
-                        if time.monotonic() > deadline:
-                            raise httpx.ReadTimeout("too slow")
-                    return response.status_code, data
+                    return response.status_code, self.body(response, limit, deadline) if limit else b""
         raise Refused("it redirects too often")
 
     def dead(self, url: str) -> bool:

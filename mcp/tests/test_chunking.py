@@ -1,6 +1,6 @@
 import unittest
 
-from app.services.chunking import passages, sections, windows
+from app.services.chunking import heading, passages, sections, windows
 
 
 class ChunkingTest(unittest.TestCase):
@@ -11,6 +11,15 @@ class ChunkingTest(unittest.TestCase):
     def test_a_hash_in_code_is_not_a_heading(self):
         text = "## Code\n```sh\n# comment\n```\nafter"
         self.assertEqual(sections(text), [("Code", "```sh\n# comment\n```\nafter")])
+
+    def test_a_heading_loses_the_marks_that_close_it(self):
+        for line, found in (("## UPI ##", (2, "UPI")), ("# UPI", (1, "UPI")), ("### a # b", (3, "a # b")),
+                            ("# #", (1, "#")), ("#tag", None), ("####### seven", None), ("# ", None)):
+            self.assertEqual(heading(line), found, line)
+
+    def test_a_shallower_heading_ends_the_deeper_ones(self):
+        text = "### Deep\nA\n# Top\nB\n## Sub\nC\n~~~\n# code\n~~~"
+        self.assertEqual([path for path, _ in sections(text)], ["Deep", "Top", "Top > Sub"])
 
     def test_long_text_splits_without_losing_words(self):
         text = " ".join(f"word{n}." for n in range(900))

@@ -72,6 +72,20 @@ class WorkflowTest(unittest.TestCase):
                 self.assertTrue(state["problems"])
                 self.assertEqual((state["complete"], state["request"]["number"]), (False, 1))
 
+    def test_every_figure_is_checked(self):
+        chart, steps = SUBTOPIC["charts"][0], [{"source": str(n), "target": str(n + 1), "label": "x"} for n in range(9)]
+        for changes, said in (
+            ({"tables": [{"caption": "R", "columns": ["a", "b"], "rows": [["1"]]}]}, "needs 2 cells"),
+            ({"charts": [{**chart, "series": [{"name": "n", "values": [1]}]}]}, "needs 2 values"),
+            ({"charts": [{**chart, "series": [{"name": "n", "values": [1, float("nan")]}]}]}, "not a number"),
+            ({"diagrams": [{"caption": "D", "steps": steps}]}, "more than 8 participants"),
+            ({"images": []}, "has no image"),
+        ):
+            with self.subTest(said):
+                problems = self.send(**changes)["problems"]
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(said, problems[0])
+
     def test_a_dead_link_is_sent_back(self):
         self.web.dead = ["https://a.example/data"]
         self.assertIn("does not exist", self.send()["problems"][0])

@@ -150,6 +150,65 @@ def text_problems(where: str, text: str, least: int) -> list[str]:
     return found
 
 
+def answer_problems(where: str, questions: list[str], given: list[Answer]) -> list[str]:
+    answers = {same(answer.question): answer.answer for answer in given}
+    found = []
+    for question in questions:
+        if same(question) not in answers:
+            found.append(f'{where} does not answer "{question}".')
+        else:
+            found += text_problems(f'The answer to "{question}"', answers[same(question)], MIN_ANSWER)
+    return found
+
+
+def chart_problems(chart: Chart) -> list[str]:
+    found = []
+    if any(len(series.values) != len(chart.labels) for series in chart.series):
+        found.append(f'Every series of the chart "{chart.caption}" needs {len(chart.labels)} values.')
+    if not all(math.isfinite(value) for series in chart.series for value in series.values):
+        found.append(f'The chart "{chart.caption}" has a value that is not a number.')
+    return found
+
+
+def figure_problems(subtopic: Subtopic) -> list[str]:
+    """What is wrong with a subtopic's tables, charts and diagrams."""
+    found = [
+        f'Every row of the table "{table.caption}" needs {len(table.columns)} cells.'
+        for table in subtopic.tables if any(len(row) != len(table.columns) for row in table.rows)
+    ]
+    for chart in subtopic.charts:
+        found += chart_problems(chart)
+    for diagram in subtopic.diagrams:
+        if len({name for step in diagram.steps for name in (step.source, step.target)}) > 8:
+            found.append(f'The diagram "{diagram.caption}" has more than 8 participants.')
+    return found
+
+
+def subtopic_problems(plan: OutlineSubtopic, subtopic: Subtopic | None) -> list[str]:
+    if subtopic is None:
+        return [f'The subtopic "{plan.title}" is missing.']
+    where = f'"{plan.title}"'
+    found = text_problems(f"The content of {where}", subtopic.content, MIN_CONTENT)
+    found += point_problems(f"key_points of {where}", subtopic.key_points)
+    found += answer_problems(where, plan.questions, subtopic.answers)
+    if not subtopic.references:
+        found.append(f"{where} has no reference links.")
+    return found + figure_problems(subtopic)
+
+
+def omission_problems(subtopics: list[Subtopic], omitted: Omitted) -> list[str]:
+    """What the chapter has none of, without a reason."""
+    present = {
+        "table": any(subtopic.tables for subtopic in subtopics),
+        "chart_or_diagram": any(subtopic.charts or subtopic.diagrams for subtopic in subtopics),
+        "image": any(subtopic.images for subtopic in subtopics),
+    }
+    return [
+        f"The chapter has no {name.replace('_', ' ')}: add one, or say in omitted.{name} why it cannot."
+        for name, there in present.items() if not there and len(getattr(omitted, name).strip()) < 20
+    ]
+
+
 def chapter_problems(outline: OutlineChapter, subtopics: list[Subtopic], recap: list[str], omitted: Omitted) -> list[str]:
     """Everything that keeps a chapter from being complete; links and images are checked separately."""
     found = point_problems("The chapter's recap", recap)
@@ -159,37 +218,5 @@ def chapter_problems(outline: OutlineChapter, subtopics: list[Subtopic], recap: 
     planned = {same(subtopic.title) for subtopic in outline.subtopics}
     found += [f'"{given[key].title}" is not in this chapter\'s outline.' for key in given if key not in planned]
     for plan in outline.subtopics:
-        subtopic = given.get(same(plan.title))
-        if subtopic is None:
-            found.append(f'The subtopic "{plan.title}" is missing.')
-            continue
-        where = f'"{plan.title}"'
-        found += text_problems(f"The content of {where}", subtopic.content, MIN_CONTENT)
-        found += point_problems(f"key_points of {where}", subtopic.key_points)
-        answers = {same(answer.question): answer.answer for answer in subtopic.answers}
-        for question in plan.questions:
-            if same(question) not in answers:
-                found.append(f'{where} does not answer "{question}".')
-            else:
-                found += text_problems(f'The answer to "{question}"', answers[same(question)], MIN_ANSWER)
-        if not subtopic.references:
-            found.append(f"{where} has no reference links.")
-        for table in subtopic.tables:
-            if any(len(row) != len(table.columns) for row in table.rows):
-                found.append(f'Every row of the table "{table.caption}" needs {len(table.columns)} cells.')
-        for chart in subtopic.charts:
-            if any(len(series.values) != len(chart.labels) for series in chart.series):
-                found.append(f'Every series of the chart "{chart.caption}" needs {len(chart.labels)} values.')
-            if not all(math.isfinite(value) for series in chart.series for value in series.values):
-                found.append(f'The chart "{chart.caption}" has a value that is not a number.')
-        for diagram in subtopic.diagrams:
-            if len({name for step in diagram.steps for name in (step.source, step.target)}) > 8:
-                found.append(f'The diagram "{diagram.caption}" has more than 8 participants.')
-    for name, present in (
-        ("table", any(subtopic.tables for subtopic in subtopics)),
-        ("chart_or_diagram", any(subtopic.charts or subtopic.diagrams for subtopic in subtopics)),
-        ("image", any(subtopic.images for subtopic in subtopics)),
-    ):
-        if not present and len(getattr(omitted, name).strip()) < 20:
-            found.append(f"The chapter has no {name.replace('_', ' ')}: add one, or say in omitted.{name} why it cannot.")
-    return found
+        found += subtopic_problems(plan, given.get(same(plan.title)))
+    return found + omission_problems(subtopics, omitted)
